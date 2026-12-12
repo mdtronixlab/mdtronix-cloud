@@ -127,6 +127,13 @@ def _forward_request_headers(headers: dict[str, Any]) -> dict[str, str | list[st
         if key in REQUEST_DROP:
             continue
         out[key] = value
+    # Home Assistant builds absolute URLs, such as its OAuth discovery for MCP clients, from the raw Host header.
+    # The relay names the public host in X-Forwarded-Host, so send that as Host, or those URLs point at 127.0.0.1.
+    forwarded_host = out.get("x-forwarded-host")
+    if isinstance(forwarded_host, list):
+        forwarded_host = forwarded_host[0] if forwarded_host else None
+    if forwarded_host:
+        out["host"] = forwarded_host
     return out
 
 
