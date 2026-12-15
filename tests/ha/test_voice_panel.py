@@ -9,7 +9,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from custom_components.mdtronix_cloud.const import (
+from custom_components.mdtronix_link.const import (
     CONF_EXPOSED_ALEXA,
     CONF_EXPOSED_ENTITIES,
     CONF_EXPOSED_GOOGLE,
@@ -20,8 +20,8 @@ from custom_components.mdtronix_cloud.const import (
     CONF_VOICE_PIN,
     DOMAIN,
 )
-from custom_components.mdtronix_cloud.voice_config import exposed_entity_ids
-from custom_components.mdtronix_cloud.voice_panel import (
+from custom_components.mdtronix_link.remote.voice_config import exposed_entity_ids
+from custom_components.mdtronix_link.remote.voice_panel import (
     PANEL_FILE,
     PANEL_URL_PATH,
     STATIC_URL,
@@ -52,7 +52,7 @@ def _custom_integrations(enable_custom_integrations):
 def google_sync():
     """Stands in for the request that tells Google the device list changed."""
     with patch(
-        "custom_components.mdtronix_cloud.voice_config.GoogleVoiceConfig.async_schedule_google_sync_all"
+        "custom_components.mdtronix_link.remote.voice_config.GoogleVoiceConfig.async_schedule_google_sync_all"
     ) as sync:
         yield sync
 
@@ -63,10 +63,10 @@ async def _set_up(hass, options=None) -> MockConfigEntry:
     entry.add_to_hass(hass)
     tunnel = MagicMock(run=AsyncMock(), close=AsyncMock())
     with (
-        patch("custom_components.mdtronix_cloud.TunnelClient", return_value=tunnel),
-        patch("custom_components.mdtronix_cloud.voice_config.AlexaVoiceConfig.set_authorized", AsyncMock()),
+        patch("custom_components.mdtronix_link.account.TunnelClient", return_value=tunnel),
+        patch("custom_components.mdtronix_link.remote.voice_config.AlexaVoiceConfig.set_authorized", AsyncMock()),
         patch(
-            "custom_components.mdtronix_cloud.voice_config.AlexaVoiceConfig.async_disable_proactive_mode",
+            "custom_components.mdtronix_link.remote.voice_config.AlexaVoiceConfig.async_disable_proactive_mode",
             AsyncMock(),
         ),
     ):
@@ -112,6 +112,7 @@ async def test_lists_only_what_the_owner_can_choose(hass, hass_ws_client, entity
     assert not devices["light.kitchen"]["google"] and not devices["light.kitchen"]["alexa"]
 
 
+@pytest.mark.skipif(not hasattr(er, "COMPUTED_NAME"), reason="needs Home Assistant with entity_registry.COMPUTED_NAME")
 async def test_shows_area_and_keeps_the_default_name_slot_in_aliases(hass, hass_ws_client, entity_registry, google_sync):
     registered = entity_registry.async_get_or_create("light", "test", "lamp", suggested_object_id="lamp")
     area = ar.async_get(hass).async_create("Bedroom 2")
@@ -257,7 +258,7 @@ async def test_page_goes_with_the_entry_and_comes_back_on_reload(hass, hass_ws_c
     assert "customElements.define('mdtronix-voice-panel'" in await page.text()
 
     with patch(
-        "custom_components.mdtronix_cloud.voice_config.AlexaVoiceConfig.async_disable_proactive_mode", AsyncMock()
+        "custom_components.mdtronix_link.remote.voice_config.AlexaVoiceConfig.async_disable_proactive_mode", AsyncMock()
     ):
         assert await hass.config_entries.async_unload(entry.entry_id)
     assert PANEL_URL_PATH not in hass.data[DATA_PANELS]
@@ -267,8 +268,8 @@ async def test_page_goes_with_the_entry_and_comes_back_on_reload(hass, hass_ws_c
 
     tunnel = MagicMock(run=AsyncMock(), close=AsyncMock())
     with (
-        patch("custom_components.mdtronix_cloud.TunnelClient", return_value=tunnel),
-        patch("custom_components.mdtronix_cloud.voice_config.AlexaVoiceConfig.set_authorized", AsyncMock()),
+        patch("custom_components.mdtronix_link.account.TunnelClient", return_value=tunnel),
+        patch("custom_components.mdtronix_link.remote.voice_config.AlexaVoiceConfig.set_authorized", AsyncMock()),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
@@ -277,7 +278,7 @@ async def test_page_goes_with_the_entry_and_comes_back_on_reload(hass, hass_ws_c
 
 async def test_remote_access_survives_the_page_failing_to_load(hass, google_sync):
     with patch(
-        "custom_components.mdtronix_cloud.async_register_voice_panel",
+        "custom_components.mdtronix_link.account.async_register_voice_panel",
         AsyncMock(side_effect=RuntimeError("the page broke")),
     ):
         entry = await _set_up(hass)
@@ -289,7 +290,7 @@ async def test_remote_access_survives_the_page_failing_to_load(hass, google_sync
     client.run.assert_called_once()
 
     with patch(
-        "custom_components.mdtronix_cloud.voice_config.AlexaVoiceConfig.async_disable_proactive_mode", AsyncMock()
+        "custom_components.mdtronix_link.remote.voice_config.AlexaVoiceConfig.async_disable_proactive_mode", AsyncMock()
     ):
         assert await hass.config_entries.async_unload(entry.entry_id)
 

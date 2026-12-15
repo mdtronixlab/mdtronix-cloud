@@ -25,7 +25,7 @@ from .voice_config import AlexaVoiceConfig, GoogleVoiceConfig, exposed_entity_id
 
 _LOGGER = logging.getLogger(__name__)
 
-SOURCE = "mdtronix_cloud"
+SOURCE = "mdtronix_link"
 GOOGLE_EXECUTE = "action.devices.EXECUTE"
 GOOGLE_QUERY = "action.devices.QUERY"
 GOOGLE_SYNC = "action.devices.SYNC"

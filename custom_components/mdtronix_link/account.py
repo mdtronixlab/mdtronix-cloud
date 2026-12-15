@@ -1,6 +1,7 @@
-"""MDtronix Lab: remote access to this Home Assistant through the MDtronix relay.
+"""The MDtronix account entry: remote access to this Home Assistant through the MDtronix relay, plus
+Google Home and Alexa.
 
-Protocol: docs/remote-access/PROTOCOL.md. The tunnel client is in tunnel.py.
+Protocol: docs/remote-access/PROTOCOL.md in the SmartHome repo. The tunnel client is in remote/tunnel.py.
 """
 
 from __future__ import annotations
@@ -17,24 +18,20 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import CONF_SUBDOMAIN, CONF_TUNNEL_TOKEN, CONF_TUNNEL_URL, DEFAULT_LOCAL_PORT, DOMAIN
-from .proxy_check import covers_loopback
-from .tunnel import TunnelClient
-from .voice import VoiceAssistant
-from .voice_panel import async_register_voice_panel, async_remove_voice_panel
+from .helpers import state_signal
+from .remote.proxy_check import covers_loopback
+from .remote.tunnel import TunnelClient
+from .remote.voice import VoiceAssistant
+from .remote.voice_panel import async_register_voice_panel, async_remove_voice_panel
 
 _LOGGER = logging.getLogger(__name__)
 
-INTEGRATION_VERSION = "0.1.0"
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR]
+ACCOUNT_PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR]
 
 ISSUE_LOOPBACK_TRUSTED = "loopback_trusted_network"
 ISSUE_PROXIES_MISSING = "trusted_proxies_missing"
 ISSUE_INACTIVE = "remote_access_inactive"
-
-
-def state_signal(entry_id: str) -> str:
-    """Dispatcher signal that announces the tunnel's connected state for one entry."""
-    return f"{DOMAIN}_state_{entry_id}"
+ISSUE_IDS = (ISSUE_LOOPBACK_TRUSTED, ISSUE_PROXIES_MISSING, ISSUE_INACTIVE)
 
 
 def _local_port(hass: HomeAssistant) -> int:
@@ -44,7 +41,7 @@ def _local_port(hass: HomeAssistant) -> int:
     return int(port) if port else DEFAULT_LOCAL_PORT
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_account(hass: HomeAssistant, entry: ConfigEntry, client_version: str) -> bool:
     """Start the tunnel for this home. It runs for as long as the entry is loaded."""
     # Cookies from HA's own responses must not end up in a shared jar, so use a dummy one.
     session = aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar())
@@ -70,14 +67,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         local_base=f"http://127.0.0.1:{_local_port(hass)}",
         session=session,
         ha_version=HA_VERSION,
-        client_version=INTEGRATION_VERSION,
+        client_version=client_version,
         on_revoked=on_revoked,
         on_inactive=on_inactive,
         on_state_change=on_state_change,
         on_voice=voice.handle,
     )
     _async_check_proxy_setup(hass)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await hass.config_entries.async_forward_entry_setups(entry, ACCOUNT_PLATFORMS)
     tunnel_task = entry.async_create_background_task(hass, client.run(), f"{DOMAIN}_tunnel_{entry.entry_id}")
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = (client, session, voice, tunnel_task)
     # A settings page must never cost the customer their remote access: this is the tunnel's setup too.
@@ -88,9 +85,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_account(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Stop the tunnel and close its session."""
-    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+    if not await hass.config_entries.async_unload_platforms(entry, ACCOUNT_PLATFORMS):
         return False
     async_remove_voice_panel(hass)
     client, session, voice, tunnel_task = hass.data[DOMAIN].pop(entry.entry_id)

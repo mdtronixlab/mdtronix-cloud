@@ -20,7 +20,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import DOMAIN
+from ..const import DOMAIN
 from .voice_config import VOICE_DOMAINS, exposed_entity_ids, options_with_exposure, voice_pin
 
 PANEL_URL_PATH = "mdtronix-voice"
@@ -101,7 +101,7 @@ def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
     """Lists the devices the owner can choose for Google Home and Alexa."""
     running = _running_voice(hass)
     if running is None:
-        connection.send_error(msg["id"], ERROR_NOT_LOADED, "MDtronix Lab is not running")
+        connection.send_error(msg["id"], ERROR_NOT_LOADED, "MDtronix Link is not running")
         return
     entry, voice = running
     connection.send_result(
@@ -129,7 +129,7 @@ def ws_expose(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
     """Adds devices to one platform's list, or removes them."""
     running = _running_voice(hass)
     if running is None:
-        connection.send_error(msg["id"], ERROR_NOT_LOADED, "MDtronix Lab is not running")
+        connection.send_error(msg["id"], ERROR_NOT_LOADED, "MDtronix Link is not running")
         return
     entry, _voice = running
     hass.config_entries.async_update_entry(

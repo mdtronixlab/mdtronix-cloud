@@ -14,7 +14,7 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "mdtronix_cloud"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "mdtronix_link" / "remote"))
 
 from tunnel import _forward_request_headers  # noqa: E402
 

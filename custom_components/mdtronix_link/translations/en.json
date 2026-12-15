@@ -1,0 +1,231 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add to MDtronix Link",
+        "description": "What would you like to add?",
+        "menu_options": {
+          "account": "MDtronix account (remote access, Google Home and Alexa)",
+          "device": "MDtronix device, by its IP address"
+        }
+      },
+      "account": {
+        "title": "Connect Home Assistant to MDtronix",
+        "description": "Sign in with your MDtronix account. Don't have one? Create it at relay.mdtronix.online/register and wait for MDtronix to approve it, then come back here.",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "replace": "Replace the Home Assistant already connected to this account"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Connect again",
+        "description": "MDtronix needs you to sign in again to reconnect this Home Assistant.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
+      "device": {
+        "title": "Add an MDtronix device",
+        "description": "Enter the device's IP address. It must be set up for Home Assistant in the MDtronix app and on the same Wi-Fi as Home Assistant. Devices on your network usually show up on their own under Discovered.",
+        "data": {
+          "host": "IP address or host name"
+        }
+      },
+      "confirm": {
+        "title": "Add {name}?",
+        "description": "Found {name} at {host}."
+      },
+      "key": {
+        "title": "Enter the key for {name}",
+        "description": "Home Assistant can only collect the key by itself in the 10 minutes after the device joins Wi-Fi from a setup. Open the device in the MDtronix app, tap Smart Nivas key, and type it in here.",
+        "data": {
+          "key": "Smart Nivas key"
+        }
+      }
+    },
+    "error": {
+      "invalid_credentials": "Incorrect email or password.",
+      "instance_already_linked": "This account already has a connected Home Assistant. Tick \"Replace\" to connect this one instead.",
+      "rate_limited": "Too many attempts. Wait a minute and try again.",
+      "cannot_connect": "Could not connect. For an account, check your internet connection; for a device, check it is on and on the same network as Home Assistant.",
+      "invalid_key": "The unit refused this key. Check it against the MDtronix app.",
+      "invalid_key_format": "A key is 32 letters and digits (0-9, a-f)."
+    },
+    "abort": {
+      "not_approved": "This email isn't approved for MDtronix yet. Contact MDtronix to get access, then start again.",
+      "account_suspended": "This account is suspended. Contact MDtronix support.",
+      "reauth_successful": "Connected again.",
+      "reauth_failed": "The integration entry could not be found.",
+      "already_configured": "This is already in MDtronix Link.",
+      "cannot_connect": "The device didn't answer. Check it is on and on the same network as Home Assistant.",
+      "not_nivas": "This device isn't set up for Home Assistant. Set it up again in the MDtronix app and choose MDtronix Smart Nivas.",
+      "not_supported": "This MDtronix device isn't supported by this version of MDtronix Link yet. Update MDtronix Link and try again.",
+      "account_already_configured": "This Home Assistant is already linked to an MDtronix account. To use another, delete the account entry first."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Voice PIN",
+        "description": "Choose your devices on the [MDtronix Voice page](/mdtronix-voice) in the sidebar. Set the PIN here: locks and alarm panels need it to unlock or disarm by voice, and doors, garages, gates and windows need it to open or close by voice with Google Home.",
+        "data": {
+          "voice_pin": "PIN for locks, alarms, doors, garages, gates and windows (4 to 8 digits, or empty to turn it off)"
+        }
+      },
+      "device_options": {
+        "title": "{model}",
+        "description": "The FloX measures the level, not the volume. Enter the tank's size to see water in litres, including for the Energy dashboard. 0 means not set.",
+        "data": {
+          "tank_litres": "Tank size (litres)"
+        }
+      }
+    },
+    "error": {
+      "invalid_pin": "Use 4 to 8 digits, or leave the field empty to turn the PIN off."
+    },
+    "abort": {
+      "no_options": "This device has no options."
+    }
+  },
+  "issues": {
+    "loopback_trusted_network": {
+      "title": "Remote access may skip the password",
+      "description": "`trusted_networks` in your Home Assistant configuration includes 127.0.0.1. Remote visitors arrive from 127.0.0.1, so they may be treated as trusted and sign in without a password. Remove 127.0.0.1 from `trusted_networks`."
+    },
+    "trusted_proxies_missing": {
+      "title": "Remote access needs forwarded client addresses",
+      "description": "Remote visitors show as 127.0.0.1 in the Home Assistant logs. Add this to `configuration.yaml`, then restart:\n\n```yaml\nhttp:\n  use_x_forwarded_for: true\n  trusted_proxies:\n    - 127.0.0.1\n    - ::1\n```"
+    },
+    "remote_access_inactive": {
+      "title": "Remote access is not active",
+      "description": "This home is offline for remote access because its subscription is not active. Contact MDtronix to renew it. Home Assistant itself keeps working on your local network."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "remote_access": {
+        "name": "Remote access"
+      },
+      "pump": {
+        "name": "Pump"
+      },
+      "sensor_error": {
+        "name": "Level sensor fault"
+      },
+      "dry_run": {
+        "name": "Dry run"
+      },
+      "auto_paused": {
+        "name": "Auto paused"
+      },
+      "quiet_hours": {
+        "name": "Quiet hours"
+      }
+    },
+    "button": {
+      "clear_dry_run": {
+        "name": "Clear dry run"
+      }
+    },
+    "number": {
+      "start_level": {
+        "name": "Start level"
+      },
+      "stop_level": {
+        "name": "Stop level"
+      },
+      "max_run_time": {
+        "name": "Maximum run time"
+      },
+      "dry_run_interval": {
+        "name": "Dry-run check interval"
+      }
+    },
+    "sensor": {
+      "level": {
+        "name": "Level"
+      },
+      "water": {
+        "name": "Water in tank"
+      },
+      "pump_run_time": {
+        "name": "Current run"
+      },
+      "pump_time_today": {
+        "name": "Pump time today"
+      },
+      "pump_time_total": {
+        "name": "Pump time total"
+      },
+      "tank_used_today": {
+        "name": "Tank used today"
+      },
+      "water_used_today": {
+        "name": "Water used today"
+      },
+      "water_used_total": {
+        "name": "Water used"
+      },
+      "last_pump_event": {
+        "name": "Last pump change",
+        "state": {
+          "unknown": "Unknown",
+          "auto": "Auto",
+          "app": "App or Home Assistant",
+          "button": "Button on the unit",
+          "starter": "Starter",
+          "resume": "Resumed after power cut",
+          "tank_full": "Tank full",
+          "dry_run": "Dry run",
+          "max_run_time": "Maximum run time",
+          "quiet_hours": "Quiet hours",
+          "sensor_fault": "Level sensor fault",
+          "restart": "Restart",
+          "power_loss": "Power cut",
+          "starter_setting": "Starter setting changed",
+          "starter_full": "Starter tank full"
+        }
+      },
+      "last_pump_event_time": {
+        "name": "Last pump change time"
+      },
+      "distance": {
+        "name": "Sensor distance"
+      },
+      "status": {
+        "name": "Status"
+      }
+    },
+    "switch": {
+      "pump": {
+        "name": "Pump"
+      },
+      "auto": {
+        "name": "Auto"
+      },
+      "dry_run_protection": {
+        "name": "Dry-run protection"
+      },
+      "quiet_hours_mode": {
+        "name": "Quiet hours mode"
+      }
+    }
+  },
+  "exceptions": {
+    "not_connected": {
+      "message": "The device at {host} isn't connected."
+    },
+    "start_not_below_stop": {
+      "message": "The start level must be below the stop level ({stop}%)."
+    },
+    "stop_not_above_start": {
+      "message": "The stop level must be above the start level ({start}%)."
+    },
+    "unknown_device_type": {
+      "message": "This version of MDtronix Link doesn't know the device type {type}. Update MDtronix Link."
+    }
+  }
+}

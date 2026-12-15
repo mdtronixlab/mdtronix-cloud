@@ -26,7 +26,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import (
+from ..const import (
     ALEXA_EVENT_GATEWAY,
     CONF_EXPOSED_ALEXA,
     CONF_EXPOSED_ENTITIES,

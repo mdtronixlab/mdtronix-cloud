@@ -2,10 +2,10 @@
 // Expose page. Plain JavaScript with no build step and no use of Home Assistant's private components beyond
 // its icons, so a Home Assistant update can't break it. Backend: voice_panel.py.
 
-const WS_DEVICES = 'mdtronix_cloud/voice/devices';
-const WS_EXPOSE = 'mdtronix_cloud/voice/expose';
+const WS_DEVICES = 'mdtronix_link/voice/devices';
+const WS_EXPOSE = 'mdtronix_link/voice/expose';
 const WS_UPDATE_ENTITY = 'config/entity_registry/update';
-const OPTIONS_URL = '/config/integrations/integration/mdtronix_cloud';
+const OPTIONS_URL = '/config/integrations/integration/mdtronix_link';
 
 const PLATFORMS = [
   { key: 'google', name: 'Google Home', column: 'Google' },

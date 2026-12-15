@@ -15,7 +15,7 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "mdtronix_cloud"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "custom_components" / "mdtronix_link" / "remote"))
 
 import tunnel  # noqa: E402
 from tunnel import OP_TEXT, TunnelClient, decode_data, encode_data  # noqa: E402

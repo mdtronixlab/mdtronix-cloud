@@ -1,4 +1,4 @@
-"""Binary sensor: whether this home's remote-access tunnel is connected."""
+"""Binary sensors: the account's remote-access connection, and those of MDtronix devices."""
 
 from __future__ import annotations
 
@@ -8,14 +8,31 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import state_signal
-from .const import DOMAIN
+from .const import DOMAIN, MANUFACTURER
+from .descriptions import LinkBinarySensorDescription
+from .entity import LinkDeviceEntity, descriptions_for
+from .helpers import is_device_entry, state_signal
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    async_add_entities([RemoteAccessConnectedSensor(entry)])
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+) -> None:
+    if is_device_entry(entry):
+        async_add_entities(
+            LinkBinarySensor(entry, d) for d in descriptions_for(entry, entry.runtime_data.driver.binary_sensors)
+        )
+    else:
+        async_add_entities([RemoteAccessConnectedSensor(entry)])
+
+
+class LinkBinarySensor(LinkDeviceEntity, BinarySensorEntity):
+    entity_description: LinkBinarySensorDescription
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.entity_description.value_fn(self.data)
 
 
 class RemoteAccessConnectedSensor(BinarySensorEntity):
@@ -34,7 +51,8 @@ class RemoteAccessConnectedSensor(BinarySensorEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
-            manufacturer="MDtronix",
+            manufacturer=MANUFACTURER,
+            model="MDtronix account",
         )
 
     async def async_added_to_hass(self) -> None:
