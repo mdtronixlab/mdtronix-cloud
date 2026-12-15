@@ -209,7 +209,7 @@ class TunnelClient:
             try:
                 await self._serve()
             except TunnelRevoked:
-                _LOGGER.warning("MDtronix Cloud tunnel token was revoked; re-link to reconnect")
+                _LOGGER.warning("MDtronix Lab tunnel token was revoked; re-link to reconnect")
                 if self._on_revoked:
                     await self._on_revoked()
                 return

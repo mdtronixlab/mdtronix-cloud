@@ -1,13 +1,13 @@
-# MDtronix Cloud for Home Assistant
+# MDtronix Lab for Home Assistant
 
 Remote access to your Home Assistant through the MDtronix relay, with no port forwarding.
 
 ## Install
 
 1. In HACS, add this repository as a custom repository (category: Integration).
-2. Install **MDtronix Cloud**, then restart Home Assistant.
-3. Create an MDtronix Cloud account at [relay.mdtronix.online/register](https://relay.mdtronix.online/register), and wait for MDtronix to approve it.
-4. Go to **Settings → Devices & services → Add integration → MDtronix Cloud**, and sign in with that same email and password.
+2. Install **MDtronix Lab**, then restart Home Assistant.
+3. Create an MDtronix Lab account at [relay.mdtronix.online/register](https://relay.mdtronix.online/register), and wait for MDtronix to approve it.
+4. Go to **Settings → Devices & services → Add integration → MDtronix Lab**, and sign in with that same email and password.
 
 ## What it provides
 

@@ -1,6 +1,6 @@
 {
   "domain": "mdtronix_cloud",
-  "name": "MDtronix Cloud",
+  "name": "MDtronix Lab",
   "config_flow": true,
   "dependencies": [
     "frontend",

@@ -1,4 +1,4 @@
-"""Constants for the MDtronix Cloud integration."""
+"""Constants for the MDtronix Lab integration."""
 
 DOMAIN = "mdtronix_cloud"
 

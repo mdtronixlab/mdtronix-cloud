@@ -1,4 +1,4 @@
-"""MDtronix Cloud: remote access to this Home Assistant through the MDtronix relay.
+"""MDtronix Lab: remote access to this Home Assistant through the MDtronix relay.
 
 Protocol: docs/remote-access/PROTOCOL.md. The tunnel client is in tunnel.py.
 """

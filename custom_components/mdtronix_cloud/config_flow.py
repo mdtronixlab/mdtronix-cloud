@@ -2,7 +2,7 @@
 
 Setup and reauth both show one form and POST straight to the relay's POST /v1/ha/login, which
 answers with the tunnel token in a single round trip. There's no browser step and no code to
-copy: the customer creates their MDtronix Cloud account and waits for staff approval on the
+copy: the customer creates their MDtronix Lab account and waits for staff approval on the
 website first, then signs in here with the same email and password. Home Assistant never stores
 the password, only the email (for display and to pre-fill reauth) and the tunnel token.
 Protocol: docs/remote-access/PROTOCOL.md, section 1.
