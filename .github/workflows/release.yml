@@ -5,7 +5,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: [custom_components/mdtronix_link/manifest.json]
+    paths: [custom_components/mdtronix_link/manifest.json, .github/workflows/release.yml]
   workflow_dispatch:
 
 permissions:
