@@ -1,0 +1,31 @@
+# Publishes a GitHub release whenever the integration's version in manifest.json is new, so HACS shows
+# "v0.2.0" instead of a commit hash. To release: raise "version" in manifest.json and push to main.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [custom_components/mdtronix_link/manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the version
+        id: version
+        run: echo "tag=v$(jq -r .version custom_components/mdtronix_link/manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: Publish the release if it doesn't exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "$TAG already released"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "MDtronix Link ${TAG#v}" --generate-notes
+          fi
