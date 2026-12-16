@@ -14,6 +14,6 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/mdtronixlab/mdtronix-cloud/issues",
   "requirements": ["PyTurboJPEG==1.8.3"],
-  "version": "0.2.0",
+  "version": "0.2.1",
   "zeroconf": ["_mdtronix._tcp.local."]
 }
