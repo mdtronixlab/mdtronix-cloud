@@ -24,9 +24,20 @@ from custom_components.mdtronix_link.const import (
     DOMAIN,
     ENTRY_TYPE_DEVICE,
 )
+from custom_components.mdtronix_link.devices.firmware import Catalog, FirmwareError, newest_signed, release_notes
 from custom_components.mdtronix_link.devices.wtlc import CONF_TANK_LITRES
 
 from .fake_unit import KEY, SERIAL, snapshot
+
+@pytest.fixture(autouse=True)
+def no_firmware_catalog():
+    """The update entity reads the catalog on the internet; tests get a fixed one."""
+    with patch(
+        "custom_components.mdtronix_link.update.fetch_catalog",
+        return_value=Catalog(latest="1.1.14", notes={"1.1.14": {"features": ["Sensor Blocked warning"], "fixes": ["Pump ripple"]}}),
+    ) as catalog:
+        yield catalog
+
 
 # Home Assistant's test zone; the usage lists are dated in device-local days.
 TODAY = (datetime.now(ZoneInfo("US/Pacific")).date().toordinal() - datetime(1970, 1, 1).date().toordinal())
@@ -218,6 +229,60 @@ async def test_calibration(hass: HomeAssistant):
             "number", "set_value", {"entity_id": "number.flox_7af23c_full_tank_distance", "value": 15}, blocking=True
         )
     assert client.sent == ["fulldistance:30", "emptydistance:150"]
+
+
+async def test_firmware_update(hass: HomeAssistant):
+    client = await _setup(hass)
+    await hass.async_block_till_done()
+    update = hass.states.get("update.flox_7af23c_firmware")
+    assert update.state == "on"
+    assert update.attributes["installed_version"] == "1.1.12"
+    assert update.attributes["latest_version"] == "1.1.14"
+    assert "Sensor Blocked warning" in update.attributes["release_summary"]
+
+    sent = []
+
+    async def fake_install(session, host, serial, image):
+        sent.append((host, serial, image))
+        # The unit restarts on the new build and reports it.
+        hass.loop.call_later(0.05, lambda: client.push(fw="1.1.14"))
+
+    with (
+        patch("custom_components.mdtronix_link.update.download", return_value=b"image") as download,
+        patch("custom_components.mdtronix_link.update.install", side_effect=fake_install),
+    ):
+        await hass.services.async_call("update", "install", {"entity_id": "update.flox_7af23c_firmware"}, blocking=True)
+    download.assert_called_once()
+    assert download.call_args.args[1:] == ("MDT-WTLC-PRO", "1.1.14")
+    assert sent == [("192.168.1.50", SERIAL, b"image")]
+    await hass.async_block_till_done()
+    update = hass.states.get("update.flox_7af23c_firmware")
+    assert update.state == "off" and update.attributes["in_progress"] is False
+
+
+async def test_firmware_update_refused(hass: HomeAssistant):
+    await _setup(hass)
+    await hass.async_block_till_done()
+    with (
+        patch("custom_components.mdtronix_link.update.download", return_value=b"image"),
+        patch("custom_components.mdtronix_link.update.install", side_effect=FirmwareError("the device couldn't install the update: bad signature")),
+        pytest.raises(HomeAssistantError),
+    ):
+        await hass.services.async_call("update", "install", {"entity_id": "update.flox_7af23c_firmware"}, blocking=True)
+    assert hass.states.get("update.flox_7af23c_firmware").attributes["in_progress"] is False
+
+
+def test_catalog_helpers():
+    releases = [
+        {"version": "1.1.15", "signed": False},
+        {"version": "1.1.14", "signed": True},
+        {"version": "1.1.9", "signed": True},
+        {"version": "junk", "signed": True},
+    ]
+    assert newest_signed(releases) == "1.1.14"
+    notes = {"1.1.12": {"features": ["old"]}, "1.1.13": {"fixes": ["a"]}, "1.1.14": {"features": ["b"]}}
+    text = release_notes(notes, "1.1.12", "1.1.14")
+    assert text.index("1.1.14") < text.index("1.1.13") and "old" not in text and "- Fixed: a" in text
 
 
 async def test_unavailable_while_the_link_is_down(hass: HomeAssistant):

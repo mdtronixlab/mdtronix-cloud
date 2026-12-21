@@ -51,6 +51,7 @@ its key by itself. After that, Home Assistant asks for the key: open the unit in
 | Switches | Pump; Auto; dry-run protection; quiet hours mode |
 | Numbers | Start level; stop level; maximum run time; dry-run check interval; full and empty tank distance (calibration) |
 | Buttons | Clear dry run; restart; clear pump history and set up Wi-Fi again (both off by default) |
+| Update | Firmware: the newest signed FloX build from the MDtronix firmware catalog, with release notes. **Install** sends it to the FloX over your Wi-Fi; it restarts on it in about a minute (the pump stops meanwhile) and keeps its settings |
 
 Enter the tank's size in litres under the FloX's **Configure** to get the litre sensors. Home Assistant gives
 the FloX the time each time it connects, so quiet hours and daily figures work even without internet.

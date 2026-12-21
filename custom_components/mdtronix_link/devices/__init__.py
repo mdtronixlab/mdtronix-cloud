@@ -50,6 +50,9 @@ class DeviceDriver:
     buttons: tuple[LinkButtonDescription, ...] = ()
     # The device's options form (Configure), given the current options. None: no options.
     options_schema: Callable[[Mapping[str, Any]], vol.Schema] | None = None
+    # The device's product code in the MDtronix firmware catalog (devices/firmware.py), for an update entity.
+    # None: no firmware updates from Home Assistant.
+    firmware_product: str | None = None
     # Whether the device gives Home Assistant the time on connect (it has no clock of its own).
     wants_clock: bool = True
     platforms: tuple[Platform, ...] = field(init=False)
@@ -65,6 +68,8 @@ class DeviceDriver:
         ):
             if descriptions:
                 used.append(platform)
+        if self.firmware_product:
+            used.append(Platform.UPDATE)
         object.__setattr__(self, "platforms", tuple(used))
 
     def device_name(self, serial: str) -> str:
