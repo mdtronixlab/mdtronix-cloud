@@ -296,6 +296,9 @@
     },
     "empty_not_farther_than_full": {
       "message": "The empty tank distance must be more than the full tank distance ({full} cm)."
+    },
+    "update_failed": {
+      "message": "The firmware update failed: {reason}."
     }
   }
 }

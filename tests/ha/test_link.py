@@ -129,3 +129,19 @@ def test_heap_and_uptime_alone_are_not_a_change():
     assert apply_message(data, snapshot(level=61.0), keep=KEEP, volatile=VOLATILE)
     assert not apply_message(data, {"days": {"k": 0}}, keep=KEEP)
     assert apply_message(data, {"lastEvent": {}}, keep=KEEP) and data.extra["lastEvent"] is None
+
+
+async def test_firmware_install(unit, session):
+    """The build goes to the device as its upload form expects, with progress up to 100%."""
+    from custom_components.mdtronix_link.devices.firmware import FirmwareError, install
+
+    image = bytes(range(256)) * 100  # 25.6 KB: several chunks
+    progress: list[float] = []
+    await install(session, "127.0.0.1", SERIAL, image, progress=progress.append, port=unit.port)
+    assert unit.firmware == image
+    assert len(progress) > 1 and progress == sorted(progress) and progress[-1] == 1.0
+
+    with pytest.raises(FirmwareError, match="signature check failed"):
+        await install(session, "127.0.0.1", SERIAL, b"unsigned", port=unit.port)
+    with pytest.raises(FirmwareError, match="wrong serial"):
+        await install(session, "127.0.0.1", "MDT-WTLC-000000", image, port=unit.port)

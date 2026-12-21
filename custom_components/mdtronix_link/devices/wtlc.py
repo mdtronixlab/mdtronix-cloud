@@ -660,5 +660,7 @@ WTLC = register(
         numbers=NUMBERS,
         buttons=BUTTONS,
         options_schema=_options_schema,
+        # Every FloX sold so far (the app's services/api/firmwareApi.ts uses the same code).
+        firmware_product="MDT-WTLC-PRO",
     )
 )
