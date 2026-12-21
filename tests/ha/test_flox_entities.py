@@ -242,8 +242,13 @@ async def test_firmware_update(hass: HomeAssistant):
 
     sent = []
 
-    async def fake_install(session, host, serial, image):
+    percentages = []
+
+    async def fake_install(session, host, serial, image, progress=None):
         sent.append((host, serial, image))
+        for fraction in (0.25, 0.5, 1.0):
+            progress(fraction)
+            percentages.append(hass.states.get("update.flox_7af23c_firmware").attributes["update_percentage"])
         # The unit restarts on the new build and reports it.
         hass.loop.call_later(0.05, lambda: client.push(fw="1.1.14"))
 
@@ -255,6 +260,7 @@ async def test_firmware_update(hass: HomeAssistant):
     download.assert_called_once()
     assert download.call_args.args[1:] == ("MDT-WTLC-PRO", "1.1.14")
     assert sent == [("192.168.1.50", SERIAL, b"image")]
+    assert percentages == [25, 50, 100]
     await hass.async_block_till_done()
     update = hass.states.get("update.flox_7af23c_firmware")
     assert update.state == "off" and update.attributes["in_progress"] is False

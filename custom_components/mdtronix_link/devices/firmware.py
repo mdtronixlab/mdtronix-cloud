@@ -13,10 +13,13 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 import aiohttp
+from aiohttp.abc import AbstractStreamWriter
+from aiohttp.payload import BytesPayload
 from awesomeversion import AwesomeVersion, AwesomeVersionException
 
 from .link import HTTP_PORT, LinkError
@@ -26,6 +29,8 @@ CATALOG_TIMEOUT = 20.0
 DOWNLOAD_TIMEOUT = 120.0
 # Sending ~600 KB over the home Wi-Fi and the device checking its signature.
 INSTALL_TIMEOUT = 240.0
+# Sent in pieces this size, so the progress follows what the device has taken (each write waits for room).
+CHUNK = 4096
 
 
 class FirmwareError(LinkError):
@@ -106,12 +111,43 @@ async def download(session: aiohttp.ClientSession, product: str, version: str) -
     return data
 
 
+class _ProgressPayload(BytesPayload):
+    """The build, written in chunks, reporting the share sent after each (0.0 to 1.0)."""
+
+    def __init__(self, image: bytes, progress: Callable[[float], None] | None) -> None:
+        super().__init__(image, content_type="application/octet-stream")
+        self._image = image
+        self._progress = progress
+
+    async def write(self, writer: AbstractStreamWriter) -> None:
+        await self.write_with_length(writer, None)
+
+    async def write_with_length(self, writer: AbstractStreamWriter, content_length: int | None) -> None:
+        data = self._image if content_length is None else self._image[:content_length]
+        total = len(data) or 1
+        for start in range(0, len(data), CHUNK):
+            await writer.write(data[start : start + CHUNK])
+            if self._progress:
+                self._progress(min(start + CHUNK, total) / total)
+
+
 async def install(
-    session: aiohttp.ClientSession, host: str, serial: str, image: bytes, *, port: int = HTTP_PORT
+    session: aiohttp.ClientSession,
+    host: str,
+    serial: str,
+    image: bytes,
+    *,
+    progress: Callable[[float], None] | None = None,
+    port: int = HTTP_PORT,
 ) -> None:
     """Send a build to the device. It restarts on it once this returns."""
-    form = aiohttp.FormData()
-    form.add_field("firmware", image, filename="firmware.bin", content_type="application/octet-stream")
+    # The device's form parser (ESP8266WebServer) wants Content-Disposition first, then Content-Type.
+    payload = _ProgressPayload(image, progress)
+    payload.headers.popall("Content-Type", None)
+    payload.set_content_disposition("form-data", name="firmware", filename="firmware.bin")
+    payload.headers["Content-Type"] = "application/octet-stream"
+    form = aiohttp.MultipartWriter("form-data")
+    form.append_payload(payload)
     auth = base64.b64encode(f"wtlc:{serial}".encode()).decode()
     try:
         async with asyncio.timeout(INSTALL_TIMEOUT):

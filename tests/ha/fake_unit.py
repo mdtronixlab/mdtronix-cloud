@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from typing import Any
 
@@ -67,6 +68,9 @@ class FakeUnit:
         app.router.add_get("/", self._socket)
         app.router.add_get("/api/device", self._device)
         app.router.add_post("/api/nivas/pair", self._pair)
+        app.router.add_post("/api/firmware-update", self._firmware_update)
+        self.firmware: bytes | None = None
+        self.firmware_auth: str | None = None
         self.server = TestServer(app, host="127.0.0.1")
 
     async def start(self) -> int:
@@ -87,6 +91,18 @@ class FakeUnit:
         if not self.pair_open:
             return web.json_response({"success": False, "error": "pairing window closed"}, status=403)
         return web.json_response({"serialNumber": SERIAL, "type": "WTLC", "firmwareVersion": "1.1.12", "key": self.key})
+
+    async def _firmware_update(self, request: web.Request) -> web.Response:
+        """Like DeviceWebServer.cpp: multipart upload, Basic auth wtlc:<serial>."""
+        self.firmware_auth = request.headers.get("Authorization")
+        reader = await request.multipart()
+        part = await reader.next()
+        self.firmware = await part.read()
+        if self.firmware_auth != "Basic " + base64.b64encode(f"wtlc:{SERIAL}".encode()).decode():
+            return web.Response(status=401)
+        if self.firmware == b"unsigned":
+            return web.json_response({"success": False, "error": "signature check failed"}, status=400)
+        return web.json_response({"success": True})
 
     async def push_state(self, **changes: Any) -> None:
         self.state.update(changes)

@@ -101,7 +101,10 @@ class LinkFirmwareUpdate(LinkDeviceEntity, UpdateEntity):
         self.async_write_ha_state()
         try:
             image = await download(session, self._product, target)
-            await install(session, self._link.host, self._serial, image)
+            await install(session, self._link.host, self._serial, image, progress=self._sent)
+            # Sent: the device checks the build and restarts on it.
+            self._attr_update_percentage = None
+            self.async_write_ha_state()
             await self._wait_for(target)
         except FirmwareError as err:
             raise HomeAssistantError(
@@ -109,6 +112,15 @@ class LinkFirmwareUpdate(LinkDeviceEntity, UpdateEntity):
             ) from err
         finally:
             self._attr_in_progress = False
+            self._attr_update_percentage = None
+            self.async_write_ha_state()
+
+    @callback
+    def _sent(self, fraction: float) -> None:
+        """The progress bar, as the build goes out to the device."""
+        percent = int(fraction * 100)
+        if percent != self._attr_update_percentage:
+            self._attr_update_percentage = percent
             self.async_write_ha_state()
 
     async def _wait_for(self, version: str) -> None:
