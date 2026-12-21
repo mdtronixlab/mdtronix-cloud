@@ -37,6 +37,7 @@ class LinkSensorDescription(SensorEntityDescription):
 @dataclass(frozen=True, kw_only=True)
 class LinkBinarySensorDescription(BinarySensorEntityDescription):
     value_fn: Callable[[DeviceData], bool | None]
+    attributes_fn: Callable[[DeviceData], dict[str, Any] | None] | None = None
     exists_fn: Callable[[Options], bool] = _always
 
 

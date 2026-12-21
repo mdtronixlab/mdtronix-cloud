@@ -123,11 +123,23 @@
       },
       "quiet_hours": {
         "name": "Quiet hours"
+      },
+      "waiting_for_quiet_hours": {
+        "name": "Waiting for quiet hours to end"
+      },
+      "sensor_blocked": {
+        "name": "Level sensor blocked"
       }
     },
     "button": {
       "clear_dry_run": {
         "name": "Clear dry run"
+      },
+      "reset_usage": {
+        "name": "Clear pump history"
+      },
+      "setup_wifi_again": {
+        "name": "Set up Wi-Fi again"
       }
     },
     "number": {
@@ -142,6 +154,12 @@
       },
       "dry_run_interval": {
         "name": "Dry-run check interval"
+      },
+      "full_distance": {
+        "name": "Full tank distance"
+      },
+      "empty_distance": {
+        "name": "Empty tank distance"
       }
     },
     "sensor": {
@@ -197,6 +215,52 @@
       },
       "status": {
         "name": "Status"
+      },
+      "pump_time_yesterday": {
+        "name": "Pump time yesterday"
+      },
+      "tank_used_yesterday": {
+        "name": "Tank used yesterday"
+      },
+      "water_used_yesterday": {
+        "name": "Water used yesterday"
+      },
+      "pump_stops_at": {
+        "name": "Pump expected to stop"
+      },
+      "pump_stop_reason": {
+        "name": "Pump will stop for",
+        "state": {
+          "stop_level": "Stop level",
+          "tank_full": "Tank full",
+          "max_run_time": "Maximum run time",
+          "quiet_hours": "Quiet hours"
+        }
+      },
+      "fill_rate": {
+        "name": "Fill rate"
+      },
+      "starter_type": {
+        "name": "Starter type",
+        "state": {
+          "direct": "Direct",
+          "dol": "DOL starter"
+        }
+      },
+      "tank_height": {
+        "name": "Tank height"
+      },
+      "filtered_distance": {
+        "name": "Filtered sensor distance"
+      },
+      "last_restart": {
+        "name": "Last restart"
+      },
+      "restart_reason": {
+        "name": "Restart reason"
+      },
+      "free_memory": {
+        "name": "Free memory"
       }
     },
     "switch": {
@@ -226,6 +290,12 @@
     },
     "unknown_device_type": {
       "message": "This version of MDtronix Link doesn't know the device type {type}. Update MDtronix Link."
+    },
+    "full_not_nearer_than_empty": {
+      "message": "The full tank distance must be less than the empty tank distance ({empty} cm)."
+    },
+    "empty_not_farther_than_full": {
+      "message": "The empty tank distance must be more than the full tank distance ({full} cm)."
     }
   }
 }
