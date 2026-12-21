@@ -150,6 +150,76 @@ async def test_levels_are_checked_before_sending(hass: HomeAssistant):
     assert client.sent == []
 
 
+async def test_more_readings(hass: HomeAssistant):
+    client = await _setup(hass)
+    assert hass.states.get("sensor.flox_7af23c_pump_time_yesterday").state == "0.0"
+    assert hass.states.get("sensor.flox_7af23c_tank_used_yesterday").state == "9.0"
+    assert hass.states.get("sensor.flox_7af23c_starter_type").state == "direct"
+    assert hass.states.get("sensor.flox_7af23c_tank_height").state == "200"
+    assert hass.states.get("sensor.flox_7af23c_restart_reason").state == "Power On"
+    assert hass.states.get("sensor.flox_7af23c_last_restart").state not in (None, "unknown")
+    assert hass.states.get("binary_sensor.flox_7af23c_level_sensor_blocked").state == "off"
+    assert hass.states.get("binary_sensor.flox_7af23c_waiting_for_quiet_hours_to_end").state == "off"
+    assert hass.states.get("number.flox_7af23c_full_tank_distance").state == "25"
+    assert hass.states.get("number.flox_7af23c_empty_tank_distance").state == "180"
+    # Nothing to estimate while the pump is off.
+    assert hass.states.get("sensor.flox_7af23c_pump_expected_to_stop").state == "unknown"
+    assert hass.states.get("sensor.flox_7af23c_pump_will_stop_for").state == "unknown"
+    # Off by default.
+    assert hass.states.get("sensor.flox_7af23c_filtered_sensor_distance") is None
+    assert hass.states.get("sensor.flox_7af23c_free_memory") is None
+    assert hass.states.get("button.flox_7af23c_clear_pump_history") is None
+    assert hass.states.get("button.flox_7af23c_set_up_wi_fi_again") is None
+
+    client.push(
+        pump=True,
+        etaMinutes=12.4,
+        etaCause="auto",
+        fillRate=1.25,
+        sensorBlocked=True,
+        safetyModePending=True,
+        autoSuppressed=True,
+        autoSuppressedWaitingAboveStop=True,
+        dolStarterMode=True,
+    )
+    await hass.async_block_till_done()
+    stops = datetime.fromisoformat(hass.states.get("sensor.flox_7af23c_pump_expected_to_stop").state)
+    assert stops.second == 0
+    assert 11 <= (stops - datetime.now(stops.tzinfo)).total_seconds() / 60 <= 13
+    assert hass.states.get("sensor.flox_7af23c_pump_will_stop_for").state == "stop_level"
+    assert hass.states.get("sensor.flox_7af23c_fill_rate").state == "1.25"
+    assert hass.states.get("binary_sensor.flox_7af23c_level_sensor_blocked").state == "on"
+    assert hass.states.get("binary_sensor.flox_7af23c_waiting_for_quiet_hours_to_end").state == "on"
+    paused = hass.states.get("binary_sensor.flox_7af23c_auto_paused")
+    assert paused.state == "on" and paused.attributes["waiting_for_level_above_stop"] is True
+    assert hass.states.get("sensor.flox_7af23c_starter_type").state == "dol"
+
+
+async def test_calibration(hass: HomeAssistant):
+    client = await _setup(hass)
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.flox_7af23c_full_tank_distance", "value": 30}, blocking=True
+    )
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.flox_7af23c_empty_tank_distance", "value": 150}, blocking=True
+    )
+    assert client.sent == ["fulldistance:30", "emptydistance:150"]
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": "number.flox_7af23c_full_tank_distance", "value": 180}, blocking=True
+        )
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": "number.flox_7af23c_empty_tank_distance", "value": 25}, blocking=True
+        )
+    # Under the sensor's 23 cm minimum: refused by Home Assistant's own range check.
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": "number.flox_7af23c_full_tank_distance", "value": 15}, blocking=True
+        )
+    assert client.sent == ["fulldistance:30", "emptydistance:150"]
+
+
 async def test_unavailable_while_the_link_is_down(hass: HomeAssistant):
     client = await _setup(hass)
     client.connected = False

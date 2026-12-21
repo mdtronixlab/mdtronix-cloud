@@ -18,11 +18,23 @@
         "state": {
           "on": "mdi:cloud-check-outline"
         }
+      },
+      "waiting_for_quiet_hours": {
+        "default": "mdi:timer-sand-paused"
+      },
+      "sensor_blocked": {
+        "default": "mdi:eye-off-outline"
       }
     },
     "button": {
       "clear_dry_run": {
         "default": "mdi:water-check"
+      },
+      "reset_usage": {
+        "default": "mdi:history"
+      },
+      "setup_wifi_again": {
+        "default": "mdi:wifi-cog"
       }
     },
     "number": {
@@ -37,6 +49,12 @@
       },
       "dry_run_interval": {
         "default": "mdi:timer-refresh-outline"
+      },
+      "full_distance": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "empty_distance": {
+        "default": "mdi:arrow-collapse-down"
       }
     },
     "sensor": {
@@ -69,6 +87,39 @@
       },
       "status": {
         "default": "mdi:information-outline"
+      },
+      "pump_time_yesterday": {
+        "default": "mdi:timer-outline"
+      },
+      "tank_used_yesterday": {
+        "default": "mdi:water-minus"
+      },
+      "pump_stops_at": {
+        "default": "mdi:timer-stop-outline"
+      },
+      "pump_stop_reason": {
+        "default": "mdi:help-circle-outline"
+      },
+      "fill_rate": {
+        "default": "mdi:trending-up"
+      },
+      "starter_type": {
+        "default": "mdi:electric-switch"
+      },
+      "tank_height": {
+        "default": "mdi:arrow-expand-vertical"
+      },
+      "filtered_distance": {
+        "default": "mdi:arrow-expand-vertical"
+      },
+      "last_restart": {
+        "default": "mdi:restart"
+      },
+      "restart_reason": {
+        "default": "mdi:restart-alert"
+      },
+      "free_memory": {
+        "default": "mdi:memory"
       }
     },
     "switch": {

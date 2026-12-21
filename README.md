@@ -44,12 +44,13 @@ its key by itself. After that, Home Assistant asks for the key: open the unit in
 
 | Type | Entities |
 |---|---|
-| Sensors | Level; current run; pump time today and in total; tank used today; last pump change and its time; sensor distance; status |
-| Sensors with a tank size set | Water in tank; water used today; water used in total (works with the Energy dashboard's water consumption) |
-| Binary sensors | Pump running; level sensor fault; dry run; Auto paused; quiet hours |
+| Sensors | Level; current run; pump time today, yesterday and in total; tank used today and yesterday; last pump change and its time; while the pump runs, when it's expected to stop, why, and the fill rate; status |
+| Diagnostic sensors | Sensor distance; starter type (Direct or DOL, set on the unit); tank height; last restart and its reason; filtered sensor distance and free memory (off by default) |
+| Sensors with a tank size set | Water in tank; water used today and yesterday; water used in total (works with the Energy dashboard's water consumption) |
+| Binary sensors | Pump running; level sensor fault; level sensor blocked; dry run; Auto paused; quiet hours; waiting for quiet hours to end |
 | Switches | Pump; Auto; dry-run protection; quiet hours mode |
-| Numbers | Start level; stop level; maximum run time; dry-run check interval |
-| Buttons | Clear dry run; restart |
+| Numbers | Start level; stop level; maximum run time; dry-run check interval; full and empty tank distance (calibration) |
+| Buttons | Clear dry run; restart; clear pump history and set up Wi-Fi again (both off by default) |
 
 Enter the tank's size in litres under the FloX's **Configure** to get the litre sensors. Home Assistant gives
 the FloX the time each time it connects, so quiet hours and daily figures work even without internet.

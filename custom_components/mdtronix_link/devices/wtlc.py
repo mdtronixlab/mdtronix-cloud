@@ -8,7 +8,7 @@ give the user a reason.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
@@ -16,7 +16,14 @@ from homeassistant.components.button import ButtonDeviceClass
 from homeassistant.components.number import NumberDeviceClass, NumberMode
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.components.switch import SwitchDeviceClass
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfLength, UnitOfTime, UnitOfVolume
+from homeassistant.const import (
+    PERCENTAGE,
+    EntityCategory,
+    UnitOfInformation,
+    UnitOfLength,
+    UnitOfTime,
+    UnitOfVolume,
+)
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
@@ -40,6 +47,13 @@ DRY_RUN_INTERVAL_MIN = 1
 DRY_RUN_INTERVAL_MAX = 10
 MAX_RUN_TIME_MIN = 1
 MAX_RUN_TIME_MAX = 1440  # the firmware allows up to 65535 minutes
+# Tank calibration, in cm from the sensor. The AJ-SR04M can't measure under 20 cm and the firmware ignores
+# echoes within 3 cm of that, so the full mark must be at least 23 cm away (the app's constants/sensor.ts);
+# 800 cm is the sensor's range. The firmware also needs full < empty.
+FULL_DISTANCE_MIN = 23
+DISTANCE_MAX = 800
+
+STARTER_TYPES = {False: "direct", True: "dol"}
 
 # What last started or stopped the pump (PumpEvents.cpp CAUSE_NAMES), as Home Assistant enum states.
 PUMP_EVENT_CAUSES = {
@@ -58,6 +72,14 @@ PUMP_EVENT_CAUSES = {
     "powerLoss": "power_loss",
     "starterSetting": "starter_setting",
     "starterFull": "starter_full",
+}
+
+# Why the running pump is expected to stop (TankController::stopEstimate()).
+STOP_REASONS = {
+    "auto": "stop_level",
+    "tankFull": "tank_full",
+    "maxRunTime": "max_run_time",
+    "quietHours": "quiet_hours",
 }
 
 _EPOCH_ORDINAL = date(1970, 1, 1).toordinal()
@@ -86,6 +108,63 @@ def _today(usage: dict[str, Any] | None, key: str) -> int | None:
         return 0  # nothing recorded yet today: the newest entry is an earlier day
     values = usage.get(key) or []
     return values[0] if values else 0
+
+
+def _day(usage: dict[str, Any] | None, key: str, days_ago: int) -> int | None:
+    """A figure from the usage summary's 7-day lists (newest first), `days_ago` days before today."""
+    if not usage or not usage.get("d"):
+        return None
+    today = dt_util.now().date().toordinal() - _EPOCH_ORDINAL
+    index = days_ago - (today - usage["d"])
+    values = usage.get(key) or []
+    if index < 0:
+        return None  # a day newer than the unit's newest entry: the clocks disagree
+    return values[index] if index < len(values) else 0
+
+
+def _whole_minute(moment: datetime) -> datetime:
+    """Rounded to the minute, so a time worked out from a live countdown doesn't change every second."""
+    return (moment + timedelta(seconds=30)).replace(second=0, microsecond=0)
+
+
+def _pump_stops_at(data: DeviceData, _options: Mapping[str, Any]) -> datetime | None:
+    minutes = data.state.get("etaMinutes")
+    if minutes is None or not data.state.get("pump"):
+        return None
+    return _whole_minute(dt_util.utcnow() + timedelta(minutes=minutes))
+
+
+def _last_restart(data: DeviceData, _options: Mapping[str, Any]) -> datetime | None:
+    uptime = data.state.get("uptime")
+    if uptime is None:
+        return None
+    return _whole_minute(dt_util.utcnow() - timedelta(seconds=uptime))
+
+
+def _auto_paused_attributes(data: DeviceData) -> dict[str, Any] | None:
+    if not (data.state.get("auto") and data.state.get("autoSuppressed")):
+        return None
+    return {"waiting_for_level_above_stop": bool(data.state.get("autoSuppressedWaitingAboveStop"))}
+
+
+def _check_full_distance(value: float, data: DeviceData) -> None:
+    empty = data.state.get("emptyDistanceCm")
+    if empty is not None and value >= empty:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="full_not_nearer_than_empty",
+            translation_placeholders={"empty": _format(empty)},
+        )
+
+
+def _check_empty_distance(value: float, data: DeviceData) -> None:
+    full = data.state.get("fullDistanceCm")
+    if full is not None and value <= full:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="empty_not_farther_than_full",
+            translation_placeholders={"full": _format(full)},
+        )
 
 
 def _tank_litres(options: Mapping[str, Any]) -> int:
@@ -272,6 +351,107 @@ SENSORS = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda d, _: d.state.get("status") or None,
     ),
+    LinkSensorDescription(
+        key="pump_time_yesterday",
+        translation_key="pump_time_yesterday",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        value_fn=lambda d, _: _day(_usage(d), "s", 1),
+    ),
+    LinkSensorDescription(
+        key="tank_used_yesterday",
+        translation_key="tank_used_yesterday",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1,
+        exists_fn=_without_tank,
+        value_fn=lambda d, _: None if (v := _day(_usage(d), "su", 1)) is None else v / 10,
+    ),
+    LinkSensorDescription(
+        key="water_used_yesterday",
+        translation_key="water_used_yesterday",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        suggested_display_precision=0,
+        exists_fn=_with_tank,
+        value_fn=lambda d, o: _litres(_day(_usage(d), "su", 1), _tank_litres(o)),
+    ),
+    # While the pump runs: when the unit expects it to stop, and why (the stop level, the tank full cut-off,
+    # the maximum run time or quiet hours), from how fast the level is rising.
+    LinkSensorDescription(
+        key="pump_stops_at",
+        translation_key="pump_stops_at",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=_pump_stops_at,
+    ),
+    LinkSensorDescription(
+        key="pump_stop_reason",
+        translation_key="pump_stop_reason",
+        device_class=SensorDeviceClass.ENUM,
+        options=sorted(STOP_REASONS.values()),
+        value_fn=lambda d, _: STOP_REASONS.get(d.state.get("etaCause", "")) if d.state.get("pump") else None,
+    ),
+    LinkSensorDescription(
+        key="fill_rate",
+        translation_key="fill_rate",
+        native_unit_of_measurement="%/min",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2,
+        value_fn=lambda d, _: d.state.get("fillRate") if d.state.get("pump") else None,
+    ),
+    LinkSensorDescription(
+        key="starter_type",
+        translation_key="starter_type",
+        device_class=SensorDeviceClass.ENUM,
+        options=sorted(STARTER_TYPES.values()),
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d, _: None
+        if (dol := d.state.get("dolStarterMode")) is None
+        else STARTER_TYPES[bool(dol)],
+    ),
+    LinkSensorDescription(
+        key="tank_height",
+        translation_key="tank_height",
+        device_class=SensorDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.CENTIMETERS,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d, _: d.state.get("tankHeightCm"),
+    ),
+    LinkSensorDescription(
+        key="filtered_distance",
+        translation_key="filtered_distance",
+        device_class=SensorDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.CENTIMETERS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d, _: d.state.get("filteredCm"),
+    ),
+    LinkSensorDescription(
+        key="last_restart",
+        translation_key="last_restart",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_last_restart,
+    ),
+    LinkSensorDescription(
+        key="restart_reason",
+        translation_key="restart_reason",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d, _: d.state.get("resetReason") or None,
+    ),
+    # Only refreshed when something else on the unit changes (it's a volatile field).
+    LinkSensorDescription(
+        key="free_memory",
+        translation_key="free_memory",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=lambda d, _: d.state.get("heap"),
+    ),
 )
 
 BINARY_SENSORS = (
@@ -299,11 +479,25 @@ BINARY_SENSORS = (
         key="auto_paused",
         translation_key="auto_paused",
         value_fn=lambda d: bool(d.state.get("auto")) and bool(d.state.get("autoSuppressed")),
+        attributes_fn=_auto_paused_attributes,
     ),
     LinkBinarySensorDescription(
         key="quiet_hours",
         translation_key="quiet_hours",
         value_fn=lambda d: d.state.get("quietHours"),
+    ),
+    # The level is low enough to start, but quiet hours mode is holding the pump until they end.
+    LinkBinarySensorDescription(
+        key="waiting_for_quiet_hours",
+        translation_key="waiting_for_quiet_hours",
+        value_fn=lambda d: d.state.get("safetyModePending"),
+    ),
+    # Something sits on or right in front of the sensor (a droplet, a spider web), so it can't see the water.
+    LinkBinarySensorDescription(
+        key="sensor_blocked",
+        translation_key="sensor_blocked",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=lambda d: d.state.get("sensorBlocked"),
     ),
 )
 
@@ -394,6 +588,35 @@ NUMBERS = (
         value_fn=lambda d: d.state.get("dryRunInterval"),
         command_fn=lambda v: f"dryruninterval:{int(v)}",
     ),
+    # Calibration: how far the water is from the sensor when the tank is full, and when it's empty (0%).
+    LinkNumberDescription(
+        key="full_distance",
+        translation_key="full_distance",
+        entity_category=EntityCategory.CONFIG,
+        device_class=NumberDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.CENTIMETERS,
+        native_min_value=FULL_DISTANCE_MIN,
+        native_max_value=DISTANCE_MAX - 1,
+        native_step=1,
+        mode=NumberMode.BOX,
+        value_fn=lambda d: d.state.get("fullDistanceCm"),
+        command_fn=lambda v: f"fulldistance:{int(v)}",
+        check_fn=_check_full_distance,
+    ),
+    LinkNumberDescription(
+        key="empty_distance",
+        translation_key="empty_distance",
+        entity_category=EntityCategory.CONFIG,
+        device_class=NumberDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.CENTIMETERS,
+        native_min_value=FULL_DISTANCE_MIN + 1,
+        native_max_value=DISTANCE_MAX,
+        native_step=1,
+        mode=NumberMode.BOX,
+        value_fn=lambda d: d.state.get("emptyDistanceCm"),
+        command_fn=lambda v: f"emptydistance:{int(v)}",
+        check_fn=_check_empty_distance,
+    ),
 )
 
 BUTTONS = (
@@ -405,6 +628,22 @@ BUTTONS = (
         device_class=ButtonDeviceClass.RESTART,
         entity_category=EntityCategory.CONFIG,
         command="restart",
+    ),
+    # Off by default: both are rarely wanted. Clearing the history zeroes the pump time and water use
+    # totals; setting up Wi-Fi again drops the unit off this network until it's set up from the app.
+    LinkButtonDescription(
+        key="reset_usage",
+        translation_key="reset_usage",
+        entity_category=EntityCategory.CONFIG,
+        entity_registry_enabled_default=False,
+        command="usage:reset",
+    ),
+    LinkButtonDescription(
+        key="setup_wifi_again",
+        translation_key="setup_wifi_again",
+        entity_category=EntityCategory.CONFIG,
+        entity_registry_enabled_default=False,
+        command="wifi:reprovision",
     ),
 )
 
