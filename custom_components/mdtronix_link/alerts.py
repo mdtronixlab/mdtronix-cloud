@@ -142,7 +142,10 @@ def read_alert(hass: HomeAssistant, state: State) -> Alert | None:
         if entity.unique_id.endswith(ending):
             device = dr.async_get(hass).async_get(entity.device_id) if entity.device_id else None
             name = (device.name_by_user or device.name) if device else None
-            return Alert(TANK, title, text.format(device=name or "FloX"), "/tank", state.entity_id, hold)
+            # The app knows a tank by its level sensor.
+            level = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, entity.unique_id.removesuffix(ending) + "_level")
+            page = f"/tank?id={level}" if level else "/tank"
+            return Alert(TANK, title, text.format(device=name or "FloX"), page, state.entity_id, hold)
     return None
 
 

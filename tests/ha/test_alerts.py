@@ -160,11 +160,12 @@ async def test_tank(hass, relay, clock):
         key: er.async_get(hass).async_get_or_create("binary_sensor", DOMAIN, f"S1_{key}", device_id=device.id).entity_id
         for key in ("dry_run", "sensor_error", "sensor_blocked", "pump")
     }
+    level = er.async_get(hass).async_get_or_create("sensor", DOMAIN, "S1_level", device_id=device.id).entity_id
     await put(hass, ids["pump"], "on", "running")
     assert sent(relay) == []
     await put(hass, ids["dry_run"], "on", "problem")
     assert sent(relay)[0]["message"] == "Roof tank stopped the pump, because no water was coming."
-    assert sent(relay)[0]["data"] == {"tag": ids["dry_run"], "clickAction": "/tank"}
+    assert sent(relay)[0]["data"] == {"tag": ids["dry_run"], "clickAction": f"/tank?id={level}"}
     # A short hiccup of the level sensor is not told, a lasting one is.
     await put(hass, ids["sensor_error"], "on", "problem")
     await put(hass, ids["sensor_error"], "off", "problem")
