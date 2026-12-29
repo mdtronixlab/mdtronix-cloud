@@ -5,6 +5,8 @@ Two kinds of config entry share the domain:
 - the MDtronix account (account.py): remote access through the MDtronix relay, Google Home and Alexa;
 - one entry per MDtronix device on the home network (device.py), handled by its driver (devices/).
 
+With either of them, it also sends alerts to the Smart Nivas app on phones that ask for them (alerts.py).
+
 It replaces MDtronix Cloud and MDtronix Smart Nivas, and takes over their entries on first start
 (migrate.py).
 """
@@ -20,6 +22,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .account import async_setup_account, async_unload_account
+from .alerts import async_setup_alerts
 from .const import CONF_MIGRATED_FROM, DOMAIN
 from .device import async_setup_device, async_unload_device
 from .helpers import is_device_entry
@@ -39,6 +42,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if pending:
         # Not awaited here: a new entry's setup waits for this integration's own setup to finish.
         hass.async_create_task(async_import_legacy(hass, pending), f"{DOMAIN} import legacy entries")
+    async_setup_alerts(hass)
     return True
 
 

@@ -56,6 +56,15 @@ its key by itself. After that, Home Assistant asks for the key: open the unit in
 Enter the tank's size in litres under the FloX's **Configure** to get the litre sensors. Home Assistant gives
 the FloX the time each time it connects, so quiet hours and daily figures work even without internet.
 
+## Alerts to the Smart Nivas app
+
+Phones with the Smart Nivas app can ask for alerts that also arrive while the app is closed: smoke, gas and
+carbon monoxide, water leaks, an alarm that goes off, faults of a FloX, and the doorbell. MDtronix Link watches
+all sensors of those kinds by itself, so no automation is needed. Each phone chooses its kinds in the app.
+
+The text of an alert goes through the MDtronix relay and Google (Firebase Cloud Messaging) to the phone. The
+relay doesn't keep it. Automations can use the phone's own `notify.mobile_app_...` action as well.
+
 ## How it's built
 
 ```
@@ -69,6 +78,7 @@ custom_components/mdtronix_link/
   devices/wtlc.py    the FloX driver: its sensors, switches, numbers and buttons
   descriptions.py    what a driver declares for each entity
   sensor.py ...      generic platforms that build entities from a driver's descriptions
+  alerts.py          alerts to the Smart Nivas app on phones
   migrate.py         takes over MDtronix Cloud and Smart Nivas entries
 ```
 
